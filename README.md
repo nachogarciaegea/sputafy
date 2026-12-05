@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="static/images/logo.png" alt="Sonara" width="160" />
+<img src="static/images/logo.png" alt="Sputafy" width="160" />
 
-# Sonara
+# Sputafy
 
 **Tu biblioteca de música personal.** Pega un enlace de YouTube, descarga el audio y reprodúcelo desde cualquier dispositivo.
 
@@ -66,21 +66,21 @@ Gestión de usuarios: crear, banear, cambiar rol y contraseña.
 ## 🚀 Despliegue con Docker
 
 ```bash
-docker build -t sonara .
+docker build -t sputafy .
 
-docker run -d --name sonara \
+docker run -d --name sputafy \
   -p 8000:8000 \
-  -v sonara-data:/app/data \
+  -v sputafy-data:/app/data \
   -e SECRET_KEY="$(openssl rand -hex 32)" \
   -e DEBUG=0 \
   -e ALLOWED_HOSTS=tu-dominio.com \
-  sonara
+  sputafy
 ```
 
 Crea el primer administrador:
 
 ```bash
-docker exec -it sonara python manage.py createsuperuser
+docker exec -it sputafy python manage.py createsuperuser
 ```
 
 ## 🔧 Despliegue manual
@@ -143,7 +143,7 @@ Variables de entorno (ver [`.env.example`](.env.example)):
 
 ## ⭐ Star History
 
-[![Star History Chart](https://api.star-history.com/svg?repos=Maalfer/sonara&type=Date)](https://star-history.com/#Maalfer/sonara&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=Maalfer/sputafy&type=Date)](https://star-history.com/#Maalfer/sputafy&Date)
 
 ## 📄 Licencia
 

@@ -1,4 +1,4 @@
-"""Configuración — Sonara (FastAPI, standalone)."""
+"""Configuración — Sputafy (FastAPI, standalone)."""
 import os
 from pathlib import Path
 

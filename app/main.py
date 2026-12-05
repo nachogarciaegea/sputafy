@@ -21,14 +21,14 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Sonara", docs_url=None, redoc_url=None, lifespan=lifespan)
+app = FastAPI(title="Sputafy", docs_url=None, redoc_url=None, lifespan=lifespan)
 
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.ALLOWED_HOSTS + ["127.0.0.1", "localhost"])
 
 app.add_middleware(
     SessionMiddleware,
     secret_key=config.SECRET_KEY,
-    session_cookie="sonara_session",
+    session_cookie="sputafy_session",
     same_site="lax",
     https_only=config.SESSION_COOKIE_SECURE,
 )

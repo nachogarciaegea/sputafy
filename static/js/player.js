@@ -1,4 +1,4 @@
-/* Sonara — reproductor persistente (cola, aleatorio, repetir, volumen, media session). */
+/* Sputafy — reproductor persistente (cola, aleatorio, repetir, volumen, media session). */
 'use strict';
 
 function formatTime(secs) {

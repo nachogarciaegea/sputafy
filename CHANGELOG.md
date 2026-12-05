@@ -58,7 +58,7 @@ a la SPA en 1.2.0.
 
 ## [1.0.0] — 2026-10-03
 
-Primera versión versionada de Sonara.
+Primera versión versionada de Sputafy.
 
 ### Cambiado
 - Migración completa del backend de Django a **FastAPI** + SQLAlchemy 2.0, manteniendo

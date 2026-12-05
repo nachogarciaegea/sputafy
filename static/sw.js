@@ -1,8 +1,8 @@
-/* Sonara — service worker: cachea estáticos y audio ya reproducido para uso offline. */
+/* Sputafy — service worker: cachea estáticos y audio ya reproducido para uso offline. */
 'use strict';
 
-const STATIC_CACHE = 'sonara-static-v4';
-const AUDIO_CACHE = 'sonara-audio-v2';
+const STATIC_CACHE = 'sputafy-static-v4';
+const AUDIO_CACHE = 'sputafy-audio-v2';
 
 // Solo assets sin versión en la URL (los .css/.js versionados ?v=N se cachean
 // solos al primer fetch gracias a la estrategia cache-first de abajo; así no

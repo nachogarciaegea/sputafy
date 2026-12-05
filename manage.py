@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI de administración — Sonara (FastAPI). Reemplaza a manage.py de Django."""
+"""CLI de administración — Sputafy (FastAPI). Reemplaza a manage.py de Django."""
 import argparse
 import getpass
 import sys
@@ -36,7 +36,7 @@ def cmd_createsuperuser(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Administración de Sonara")
+    parser = argparse.ArgumentParser(description="Administración de Sputafy")
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("initdb", help="Crea las tablas de la base de datos").set_defaults(func=cmd_initdb)

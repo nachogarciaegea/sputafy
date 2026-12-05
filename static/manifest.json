@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Sonara",
-  "short_name": "Sonara",
+  "name": "Sputafy",
+  "short_name": "Sputafy",
   "description": "Tu biblioteca de música personal descargada de YouTube.",
   "lang": "es",
   "start_url": "/",

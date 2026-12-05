@@ -20,9 +20,9 @@ COPY . .
 RUN mkdir -p /app/data/uploads/songs \
  && python manage.py initdb
 
-RUN useradd --create-home --uid 1000 sonara \
- && chown -R sonara:sonara /app
-USER sonara
+RUN useradd --create-home --uid 1000 sputafy \
+ && chown -R sputafy:sputafy /app
+USER sputafy
 
 EXPOSE 8000
 

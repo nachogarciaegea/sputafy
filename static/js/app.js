@@ -1,4 +1,4 @@
-/* Sonara — biblioteca, búsqueda, añadir canciones, favoritos, tema, navegación. */
+/* Sputafy — biblioteca, búsqueda, añadir canciones, favoritos, tema, navegación. */
 'use strict';
 
 const Toast = {
