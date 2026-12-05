@@ -558,3 +558,60 @@ textarea { width: 100%; resize: vertical; margin-bottom: 14px; }
   display: flex; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border);
 }
 .playlist-pick-new input { flex: 1; }
+
+/* ── Mobile responsiveness ──────────────────────────────────────────── */
+@media (max-width: 640px) {
+  /* Reduce horizontal padding for small screens */
+  #main-content { padding-left: 12px; padding-right: 12px; }
+
+  /* Topbar: compact gaps */
+  .topbar { gap: 8px; padding-left: calc(12px + env(safe-area-inset-left, 0px)); padding-right: calc(12px + env(safe-area-inset-right, 0px)); }
+
+  /* Hide BPM badge in list view on small screens to avoid crowding */
+  .song-bpm { display: none; }
+
+  /* Show card menu + fav buttons always on touch (no hover on mobile) */
+  .card-menu-btn { opacity: 1 !important; background: rgba(0,0,0,.55); }
+  .card-play-overlay { opacity: 0; }
+  .card-fav-dot { opacity: 1; }
+
+  /* Playlist toolbar: stack on small screens */
+  .playlist-toolbar { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .playlist-actions { width: 100%; flex-wrap: wrap; }
+  .playlist-play-btn { flex: 1; justify-content: center; }
+  .playlist-download-btn { flex: 1; justify-content: center; }
+
+  /* Modals: full-width bottom sheet */
+  .modal { align-items: flex-end; padding: 0; }
+  .modal-content {
+    max-width: 100%; width: 100%;
+    border-bottom-left-radius: 0; border-bottom-right-radius: 0;
+    border-top-left-radius: var(--radius); border-top-right-radius: var(--radius);
+    max-height: 92dvh; max-height: 92vh;
+    animation: slide-up .22s var(--ease);
+  }
+  @keyframes slide-up { from { transform: translateY(60px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  /* Context menu: full-width at bottom */
+  .context-menu {
+    left: 8px !important; right: 8px !important; width: auto;
+    min-width: unset;
+  }
+  .ctx-item { padding: 14px 16px; font-size: 1rem; }
+
+  /* Sort select: smaller */
+  #sort-select { font-size: 0.82rem; padding: 6px 10px; }
+
+  /* Content toolbar: stack title + actions */
+  .content-toolbar { gap: 8px; }
+  .content-title { font-size: 1.1rem; }
+}
+
+/* Touch: show play overlay on tap (active state) */
+@media (hover: none) {
+  .song-item:active .song-play-overlay { opacity: 1; }
+  .song-card:active .card-play-overlay { opacity: 1; }
+  /* Increase tap target size for small buttons */
+  .song-menu-btn { width: 40px; height: 40px; }
+  .icon-btn { min-width: 40px; min-height: 40px; }
+}

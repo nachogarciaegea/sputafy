@@ -419,11 +419,11 @@ const Library = {
 
       const rect = btn.getBoundingClientRect();
       menu.classList.remove('hidden');
-      const menuH = 130;
-      const menuW = 190;
+      const menuH = menu.offsetHeight || 200;
+      const menuW = window.innerWidth <= 640 ? window.innerWidth - 16 : (menu.offsetWidth || 190);
       const top = rect.bottom + 4;
-      menu.style.top = ((top + menuH > window.innerHeight) ? rect.top - menuH - 4 : top) + 'px';
-      let left = rect.right - menuW;
+      menu.style.top = ((top + menuH > window.innerHeight) ? Math.max(8, rect.top - menuH - 4) : top) + 'px';
+      let left = window.innerWidth <= 640 ? 8 : rect.right - menuW;
       left = Math.max(8, Math.min(left, window.innerWidth - menuW - 8));
       menu.style.left = left + 'px';
       menu.style.right = 'auto';
