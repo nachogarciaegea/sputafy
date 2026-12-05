@@ -6,3 +6,4 @@ python-multipart>=0.0.12
 sqlalchemy>=2.0
 itsdangerous>=2.2
 yt-dlp>=2026.3
+numpy>=1.26

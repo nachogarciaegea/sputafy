@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from . import config
@@ -34,6 +34,20 @@ def get_db():
 
 
 def init_db():
-    from . import models  # noqa: F401  (registra los modelos en Base.metadata)
+    from . import models  # noqa: F401  (registers models in Base.metadata)
 
     Base.metadata.create_all(bind=engine)
+    _migrate()
+
+
+def _migrate():
+    """Apply lightweight schema migrations for existing deployments."""
+    with engine.connect() as conn:
+        for stmt in [
+            "ALTER TABLE songs ADD COLUMN bpm REAL",
+        ]:
+            try:
+                conn.execute(text(stmt))
+                conn.commit()
+            except Exception:
+                pass  # column already exists

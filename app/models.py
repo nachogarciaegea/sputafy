@@ -1,8 +1,10 @@
 from datetime import datetime, timezone
+from typing import Optional
 
 from sqlalchemy import (
     Boolean,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -30,6 +32,9 @@ class User(Base):
     songs: Mapped[list["Song"]] = relationship(
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True
     )
+    playlists: Mapped[list["Playlist"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
 
 
 class Song(Base):
@@ -48,6 +53,37 @@ class Song(Base):
     duration: Mapped[int] = mapped_column(Integer, default=0)
     plays: Mapped[int] = mapped_column(Integer, default=0)
     is_favorite: Mapped[bool] = mapped_column(Boolean, default=False)
+    bpm: Mapped[Optional[float]] = mapped_column(Float, nullable=True, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
     user: Mapped[User] = relationship(back_populates="songs")
+
+
+class Playlist(Base):
+    __tablename__ = "playlists"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    user: Mapped[User] = relationship(back_populates="playlists")
+    entries: Mapped[list["PlaylistSong"]] = relationship(
+        back_populates="playlist",
+        cascade="all, delete-orphan",
+        order_by="PlaylistSong.position",
+        passive_deletes=True,
+    )
+
+
+class PlaylistSong(Base):
+    __tablename__ = "playlist_songs"
+    __table_args__ = (UniqueConstraint("playlist_id", "song_id", name="unique_playlist_song"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    playlist_id: Mapped[int] = mapped_column(ForeignKey("playlists.id", ondelete="CASCADE"), index=True)
+    song_id: Mapped[int] = mapped_column(ForeignKey("songs.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+    playlist: Mapped[Playlist] = relationship(back_populates="entries")
+    song: Mapped[Song] = relationship()

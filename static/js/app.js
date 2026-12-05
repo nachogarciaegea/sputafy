@@ -63,8 +63,9 @@ const Theme = {
   },
 };
 
-const NAV_LABELS = { all: 'Toda la música', favorites: 'Favoritas', top: 'Más escuchadas', artists: 'Artistas', albums: 'Álbumes', admin: 'Administración' };
+const NAV_LABELS = { all: 'Toda la música', favorites: 'Favoritas', top: 'Más escuchadas', artists: 'Artistas', albums: 'Álbumes', playlists: 'Listas', admin: 'Administración' };
 const GROUP_NAVS = ['artists', 'albums'];
+const PLAYLIST_NAV = 'playlists';
 
 const Library = {
   songs: [],
@@ -263,6 +264,7 @@ const Library = {
         </div>
         <div class="song-meta">
           ${song.is_favorite ? '<span class="fav-dot" title="Favorita">★</span>' : ''}
+          ${song.bpm ? `<span class="song-bpm">${Math.round(song.bpm)} BPM</span>` : ''}
           ${song.duration ? `<span class="song-duration">${formatTime(song.duration)}</span>` : ''}
           <button class="song-menu-btn" data-song-id="${song.id}" title="Opciones">${dotsIcon()}</button>
         </div>
@@ -280,6 +282,7 @@ const Library = {
           <div class="card-play-overlay">${playIcon()}</div>
           <button class="card-menu-btn song-menu-btn" data-song-id="${song.id}" title="Opciones">${dotsIcon()}</button>
           ${song.is_favorite ? '<span class="fav-dot card-fav-dot" title="Favorita">★</span>' : ''}
+          ${song.bpm ? `<span class="card-bpm">${Math.round(song.bpm)} BPM</span>` : ''}
         </div>
         <div class="card-title">${escapeHtml(song.title)}</div>
         <div class="card-artist">${escapeHtml(song.artist)}</div>
@@ -336,10 +339,11 @@ const Library = {
         const searchBar = document.querySelector('.search-bar');
         const chipNav = document.getElementById('chip-nav');
         const isGroupNav = GROUP_NAVS.includes(nav);
-        const isLibraryNav = !isGroupNav && nav !== 'admin';
+        const isPlaylistNav = nav === PLAYLIST_NAV;
+        const isLibraryNav = !isGroupNav && !isPlaylistNav && nav !== 'admin';
 
         // Los filtros/búsqueda de la biblioteca (favoritos, orden, vista, chips rápidos)
-        // solo tienen sentido navegando canciones, no en Artistas/Álbumes/Administración.
+        // solo tienen sentido navegando canciones, no en Artistas/Álbumes/Listas/Administración.
         if (viewToggle) viewToggle.classList.toggle('hidden', !isLibraryNav);
         if (searchBar) searchBar.classList.toggle('hidden', !isLibraryNav);
         if (chipNav) chipNav.classList.toggle('hidden', !isLibraryNav);
@@ -349,6 +353,9 @@ const Library = {
           const titleEl = document.getElementById('content-title');
           if (titleEl) titleEl.textContent = NAV_LABELS.admin;
           AdminPanel.load();
+        } else if (isPlaylistNav) {
+          if (sortSelect) sortSelect.classList.add('hidden');
+          Playlists.load();
         } else if (isGroupNav) {
           if (sortSelect) sortSelect.classList.add('hidden');
           this.loadGroups();
@@ -436,6 +443,16 @@ const Library = {
       const song = this.songs.find((s) => s.id === activeSongId);
       const ok = await Confirm.ask(`¿Eliminar "${song ? song.title : 'esta canción'}" de tu biblioteca? Esta acción no se puede deshacer.`);
       if (ok) this.deleteSong(activeSongId);
+    });
+    const dlBtn = document.getElementById('ctx-download');
+    if (dlBtn) dlBtn.addEventListener('click', () => {
+      menu.classList.add('hidden');
+      if (activeSongId) window.location = `/api/songs/${activeSongId}/download`;
+    });
+    const addPlBtn = document.getElementById('ctx-add-playlist');
+    if (addPlBtn) addPlBtn.addEventListener('click', () => {
+      menu.classList.add('hidden');
+      if (activeSongId) AddToPlaylist.open(activeSongId);
     });
   },
 
@@ -560,7 +577,7 @@ const AddModal = {
       Toast.show(`${added} ${added === 1 ? 'canción añadida' : 'canciones añadidas'}`, 'success');
       // Solo refrescar la vista si estamos viendo la biblioteca de canciones:
       // en Artistas/Álbumes/Administración no hay que pisar lo que se está viendo.
-      if (!GROUP_NAVS.includes(Library.state.nav) && Library.state.nav !== 'admin') {
+      if (!GROUP_NAVS.includes(Library.state.nav) && Library.state.nav !== 'admin' && Library.state.nav !== PLAYLIST_NAV) {
         Library.refresh();
       }
     }
@@ -782,4 +799,317 @@ document.addEventListener('DOMContentLoaded', () => {
   Sidebar.init();
   Library.init(window.INITIAL_SONGS);
   AddModal.init();
+  AddToPlaylist.init();
 });
+
+/* ── Playlists ────────────────────────────────────────────────────────── */
+const Playlists = {
+  list: [],
+
+  async load() {
+    const area = document.getElementById('content-area');
+    area.innerHTML = '<div class="page-library fade-in"><p class="text-dim" style="padding:20px">Cargando…</p></div>';
+    try {
+      const res = await fetch('/api/playlists', { headers: { 'X-Requested-With': 'fetch' } });
+      if (res.status === 401) { window.location = '/login/'; return; }
+      const data = await res.json();
+      this.list = data.playlists || [];
+    } catch (e) {
+      Toast.show('No se pudieron cargar las listas', 'error');
+      this.list = [];
+    }
+    this.renderGrid();
+  },
+
+  renderGrid() {
+    const area = document.getElementById('content-area');
+    const titleEl = document.getElementById('content-title');
+    if (titleEl) titleEl.textContent = 'Listas';
+
+    if (!this.list.length) {
+      area.innerHTML = `
+        <div class="empty-state">
+          <svg width="56" height="56" viewBox="0 0 24 24" fill="currentColor" class="empty-icon"><path d="M4 6h16v2H4V6zm0 5h10v2H4v-2zm0 5h16v2H4v-2z"/></svg>
+          <p>Aún no tienes listas de reproducción</p>
+          <p class="empty-sub">Crea una lista y añade tus canciones favoritas</p>
+          <button class="btn btn-primary" id="empty-create-pl-btn">Nueva lista</button>
+        </div>`;
+      const btn = document.getElementById('empty-create-pl-btn');
+      if (btn) btn.addEventListener('click', () => this.promptCreate());
+      return;
+    }
+
+    const cards = this.list.map((pl) => `
+      <div class="group-card" data-pl-id="${pl.id}">
+        <div class="group-thumb-wrap">
+          ${pl.thumbnail
+            ? `<img src="${escapeHtml(pl.thumbnail)}" alt="" class="group-thumb" loading="lazy">`
+            : `<div class="group-thumb-placeholder">${listIcon()}</div>`}
+        </div>
+        <div class="group-name">${escapeHtml(pl.name)}</div>
+        <div class="group-count">${pl.count} ${pl.count === 1 ? 'canción' : 'canciones'}</div>
+      </div>`).join('');
+
+    area.innerHTML = `
+      <div class="page-library fade-in">
+        <div class="playlist-toolbar">
+          <span class="text-dim" style="font-size:.85rem">${this.list.length} ${this.list.length === 1 ? 'lista' : 'listas'}</span>
+          <button class="btn btn-primary btn-sm" id="new-playlist-btn">+ Nueva lista</button>
+        </div>
+        <div class="group-grid" id="playlist-grid">${cards}</div>
+      </div>`;
+
+    document.getElementById('new-playlist-btn')?.addEventListener('click', () => this.promptCreate());
+
+    area.querySelectorAll('.group-card[data-pl-id]').forEach((card) => {
+      card.addEventListener('click', () => this.openPlaylist(parseInt(card.dataset.plId, 10)));
+    });
+  },
+
+  async openPlaylist(plId) {
+    const area = document.getElementById('content-area');
+    area.innerHTML = '<div class="page-library fade-in"><p class="text-dim" style="padding:20px">Cargando…</p></div>';
+    try {
+      const res = await fetch(`/api/playlists/${plId}/songs`, { headers: { 'X-Requested-With': 'fetch' } });
+      if (!res.ok) { Toast.show('No se pudo cargar la lista', 'error'); return; }
+      const data = await res.json();
+      const pl = data.playlist;
+      const songs = data.songs || [];
+      this.renderPlaylist(pl, songs);
+    } catch (e) {
+      Toast.show('Error de conexión', 'error');
+    }
+  },
+
+  renderPlaylist(pl, songs) {
+    const area = document.getElementById('content-area');
+    const titleEl = document.getElementById('content-title');
+    if (titleEl) {
+      titleEl.innerHTML = `<button class="icon-btn content-back-btn" id="pl-back-btn" title="Volver">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+      </button><span>${escapeHtml(pl.name)}</span>`;
+      document.getElementById('pl-back-btn')?.addEventListener('click', () => this.load());
+    }
+
+    if (!songs.length) {
+      area.innerHTML = `
+        <div class="playlist-toolbar">
+          <div class="playlist-actions">
+            <button class="playlist-delete-btn" id="pl-delete-btn">Eliminar lista</button>
+          </div>
+        </div>
+        <div class="empty-state">
+          <p>Esta lista está vacía</p>
+          <p class="empty-sub">Añade canciones desde el menú de opciones ⋮ en la biblioteca</p>
+        </div>`;
+    } else {
+      window._librarySongs = songs;
+      const rows = songs.map((song, index) => `
+        <li class="song-item" data-song-id="${song.id}" data-index="${index}">
+          <div class="song-thumb-wrap">
+            ${song.thumbnail
+              ? `<img src="${escapeHtml(song.thumbnail)}" alt="" class="song-thumb" loading="lazy">`
+              : `<div class="song-thumb-placeholder">${noteIcon()}</div>`}
+            <div class="song-play-overlay">${playIcon()}</div>
+          </div>
+          <div class="song-info">
+            <div class="song-title">${escapeHtml(song.title)}</div>
+            <div class="song-artist">${escapeHtml(song.artist)}</div>
+          </div>
+          <div class="song-meta">
+            ${song.bpm ? `<span class="song-bpm">${Math.round(song.bpm)} BPM</span>` : ''}
+            ${song.duration ? `<span class="song-duration">${formatTime(song.duration)}</span>` : ''}
+            <button class="song-menu-btn remove-from-pl" data-song-id="${song.id}" data-pl-id="${pl.id}" title="Quitar de la lista">✕</button>
+          </div>
+        </li>`).join('');
+
+      area.innerHTML = `
+        <div class="page-library fade-in">
+          <div class="playlist-toolbar">
+            <div class="playlist-actions">
+              <button class="playlist-play-btn" id="pl-play-btn">▶ Reproducir</button>
+              <a class="playlist-download-btn" href="/api/playlists/${pl.id}/download">↓ Descargar ZIP</a>
+            </div>
+            <button class="playlist-delete-btn" id="pl-delete-btn">Eliminar lista</button>
+          </div>
+          <ul class="song-list" id="pl-song-list">${rows}</ul>
+        </div>`;
+
+      document.getElementById('pl-song-list')?.addEventListener('click', (e) => {
+        if (e.target.closest('.remove-from-pl')) return;
+        const item = e.target.closest('.song-item');
+        if (!item) return;
+        const idx = parseInt(item.dataset.index, 10);
+        if (songs[idx]) Player.playSong(songs[idx], songs, idx);
+      });
+
+      document.getElementById('pl-play-btn')?.addEventListener('click', () => {
+        if (songs[0]) Player.playSong(songs[0], songs, 0);
+      });
+
+      area.querySelectorAll('.remove-from-pl').forEach((btn) => {
+        btn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const songId = parseInt(btn.dataset.songId, 10);
+          const plId = parseInt(btn.dataset.plId, 10);
+          try {
+            await fetch(`/api/playlists/${plId}/songs/${songId}/remove`, {
+              method: 'POST', headers: { 'X-CSRFToken': window.CSRF_TOKEN },
+            });
+            await this.openPlaylist(plId);
+          } catch (err) {
+            Toast.show('Error al quitar la canción', 'error');
+          }
+        });
+      });
+    }
+
+    document.getElementById('pl-delete-btn')?.addEventListener('click', async () => {
+      const ok = await Confirm.ask(`¿Eliminar la lista "${pl.name}"? Las canciones no se borrarán.`, 'Eliminar lista');
+      if (!ok) return;
+      try {
+        const res = await fetch(`/api/playlists/${pl.id}/delete`, {
+          method: 'POST', headers: { 'X-CSRFToken': window.CSRF_TOKEN },
+        });
+        const data = await res.json();
+        if (data.success) {
+          Toast.show('Lista eliminada', 'success', 2000);
+          this.load();
+        } else {
+          Toast.show(data.error || 'Error', 'error');
+        }
+      } catch (e) {
+        Toast.show('Error de conexión', 'error');
+      }
+    });
+  },
+
+  async promptCreate() {
+    const name = prompt('Nombre de la nueva lista:');
+    if (!name || !name.trim()) return;
+    try {
+      const res = await fetch('/api/playlists', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.CSRF_TOKEN },
+        body: JSON.stringify({ name: name.trim() }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        Toast.show(`Lista "${data.playlist.name}" creada`, 'success', 2000);
+        await this.load();
+      } else {
+        Toast.show(data.error || 'Error', 'error');
+      }
+    } catch (e) {
+      Toast.show('Error de conexión', 'error');
+    }
+  },
+};
+
+/* ── Add-to-playlist modal ────────────────────────────────────────────── */
+const AddToPlaylist = {
+  songId: null,
+
+  init() {
+    document.getElementById('playlist-pick-backdrop')?.addEventListener('click', () => this.close());
+    document.getElementById('playlist-pick-close')?.addEventListener('click', () => this.close());
+  },
+
+  async open(songId) {
+    this.songId = songId;
+    const body = document.getElementById('playlist-pick-body');
+    if (!body) return;
+    body.innerHTML = '<p class="text-dim" style="font-size:.85rem">Cargando listas…</p>';
+    document.getElementById('modal-playlist-pick')?.classList.remove('hidden');
+
+    try {
+      const res = await fetch('/api/playlists', { headers: { 'X-Requested-With': 'fetch' } });
+      const data = await res.json();
+      const playlists = data.playlists || [];
+      this.renderBody(body, playlists);
+    } catch (e) {
+      body.innerHTML = '<p class="text-dim" style="font-size:.85rem">Error al cargar listas</p>';
+    }
+  },
+
+  renderBody(body, playlists) {
+    const items = playlists.map((pl) => `
+      <div class="playlist-pick-item" data-pl-id="${pl.id}">
+        ${pl.thumbnail
+          ? `<img src="${escapeHtml(pl.thumbnail)}" class="playlist-pick-thumb" alt="">`
+          : `<div class="playlist-pick-thumb" style="display:flex;align-items:center;justify-content:center;color:var(--text-dim)">${listIcon()}</div>`}
+        <span>${escapeHtml(pl.name)}</span>
+        <span style="margin-left:auto;color:var(--text-dim);font-size:.8rem">${pl.count} canciones</span>
+      </div>`).join('');
+
+    body.innerHTML = `
+      <div class="playlist-pick-list">${items || '<p class="text-dim" style="font-size:.85rem;padding:4px 0">No tienes listas todavía</p>'}</div>
+      <div class="playlist-pick-new">
+        <input type="text" id="new-pl-name" placeholder="Nueva lista…">
+        <button class="btn btn-primary btn-sm" id="new-pl-create-btn">Crear</button>
+      </div>`;
+
+    body.querySelectorAll('.playlist-pick-item').forEach((item) => {
+      item.addEventListener('click', () => this.addTo(parseInt(item.dataset.plId, 10)));
+    });
+
+    document.getElementById('new-pl-create-btn')?.addEventListener('click', async () => {
+      const name = document.getElementById('new-pl-name')?.value.trim();
+      if (!name) return;
+      try {
+        const res = await fetch('/api/playlists', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.CSRF_TOKEN },
+          body: JSON.stringify({ name }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          await this.addTo(data.playlist.id);
+        } else {
+          Toast.show(data.error || 'Error', 'error');
+        }
+      } catch (e) {
+        Toast.show('Error de conexión', 'error');
+      }
+    });
+
+    document.getElementById('new-pl-name')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') document.getElementById('new-pl-create-btn')?.click();
+    });
+  },
+
+  async addTo(plId) {
+    if (!this.songId) return;
+    this.close();
+    try {
+      const res = await fetch(`/api/playlists/${plId}/songs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.CSRF_TOKEN },
+        body: JSON.stringify({ song_id: this.songId }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        Toast.show('Añadida a la lista', 'success', 2000);
+      } else {
+        Toast.show(data.error || 'Error', 'error');
+      }
+    } catch (e) {
+      Toast.show('Error de conexión', 'error');
+    }
+  },
+
+  close() {
+    document.getElementById('modal-playlist-pick')?.classList.add('hidden');
+    this.songId = null;
+  },
+};
+
+function listIcon() {
+  return '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M4 6h16v2H4V6zm0 5h10v2H4v-2zm0 5h16v2H4v-2z"/></svg>';
+}
+
+function formatTime(s) {
+  if (!Number.isFinite(s) || s < 0) return '0:00';
+  const m = Math.floor(s / 60);
+  return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+}

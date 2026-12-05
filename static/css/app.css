@@ -500,3 +500,61 @@ textarea { width: 100%; resize: vertical; margin-bottom: 14px; }
 .login-form .form-group { margin-bottom: 14px; }
 .login-form label { display: block; font-size: 0.82rem; color: var(--text-dim); margin-bottom: 6px; }
 .login-form input { width: 100%; }
+
+/* ── BPM badge ──────────────────────────────────────────────────────── */
+.song-bpm {
+  display: inline-flex; align-items: center; padding: 2px 7px;
+  border-radius: 999px; background: rgba(138, 92, 255, 0.14);
+  color: var(--accent-1); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.02em; flex-shrink: 0;
+}
+.card-bpm {
+  position: absolute; bottom: 6px; left: 6px;
+  background: rgba(0,0,0,.55); color: #fff;
+  padding: 2px 6px; border-radius: 999px;
+  font-size: 0.68rem; font-weight: 700;
+}
+
+/* ── Playlist cards ─────────────────────────────────────────────────── */
+.playlist-toolbar {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 16px;
+}
+.playlist-actions { display: flex; align-items: center; gap: 8px; }
+.playlist-play-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 20px; border-radius: 999px; border: none;
+  background: var(--accent-grad); color: #fff; font-weight: 700;
+  font-size: 0.95rem; cursor: pointer;
+}
+.playlist-play-btn:hover { opacity: 0.88; }
+.playlist-download-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 10px 16px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--bg-elevated); color: var(--text); font-weight: 600;
+  font-size: 0.88rem; cursor: pointer;
+}
+.playlist-download-btn:hover { background: var(--bg-hover); }
+.playlist-delete-btn {
+  padding: 10px 14px; border-radius: 999px; border: 1px solid var(--border);
+  background: transparent; color: var(--danger); font-size: 0.88rem; font-weight: 600;
+  cursor: pointer;
+}
+.playlist-delete-btn:hover { background: rgba(255,92,108,0.1); }
+
+/* Add-to-playlist modal list */
+.playlist-pick-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 16px; }
+.playlist-pick-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  border-radius: var(--radius-sm); background: var(--bg); cursor: pointer;
+  border: 1px solid transparent; font-size: 0.9rem;
+}
+.playlist-pick-item:hover { background: var(--bg-hover); border-color: var(--border); }
+.playlist-pick-thumb {
+  width: 36px; height: 36px; border-radius: 6px; object-fit: cover;
+  background: var(--bg-elevated); flex-shrink: 0;
+}
+.playlist-pick-new {
+  display: flex; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border);
+}
+.playlist-pick-new input { flex: 1; }
