@@ -615,3 +615,25 @@ textarea { width: 100%; resize: vertical; margin-bottom: 14px; }
   .song-menu-btn { width: 40px; height: 40px; }
   .icon-btn { min-width: 40px; min-height: 40px; }
 }
+
+/* ── PWA install banner (iOS) ───────────────────────────────────────── */
+.pwa-banner {
+  position: fixed; bottom: calc(var(--player-h) + 10px); left: 10px; right: 10px; z-index: 45;
+  background: var(--bg-elevated); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+  animation: slide-up .25s var(--ease);
+}
+.pwa-banner.hidden { display: none; }
+.pwa-banner-body {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+}
+.pwa-banner-icon { width: 44px; height: 44px; border-radius: 10px; flex-shrink: 0; }
+.pwa-banner-text { flex: 1; min-width: 0; font-size: 0.88rem; line-height: 1.4; }
+.pwa-banner-text strong { display: block; font-size: 0.95rem; margin-bottom: 2px; }
+.pwa-banner-text em { font-style: normal; font-weight: 600; }
+.pwa-banner-close {
+  flex-shrink: 0; width: 30px; height: 30px; border: none; background: transparent;
+  color: var(--text-dim); font-size: 1rem; border-radius: 50%; display: flex;
+  align-items: center; justify-content: center;
+}
+.pwa-banner-close:hover { background: var(--bg-hover); }

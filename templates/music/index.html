@@ -115,6 +115,18 @@
     </main>
   </div>
 
+  <!-- iOS PWA install banner -->
+  <div class="pwa-banner hidden" id="pwa-banner">
+    <div class="pwa-banner-body">
+      <img src="/static/images/apple-touch-icon.png" class="pwa-banner-icon" alt="">
+      <div class="pwa-banner-text">
+        <strong>Instala Sputafy</strong>
+        <span>Toca <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;margin:0 2px"><path d="M16 5l-1.42 1.42-1.59-1.59V16h-1.98V4.83L9.42 6.42 8 5l4-4 4 4zm4 5v11c0 1.1-.9 2-2 2H6c-1.11 0-2-.9-2-2V10c0-1.11.89-2 2-2h3v2H6v11h12V10h-3V8h3c1.1 0 2 .89 2 2z"/></svg> y luego <em>«Añadir a pantalla de inicio»</em></span>
+      </div>
+      <button class="pwa-banner-close" id="pwa-banner-close" aria-label="Cerrar">✕</button>
+    </div>
+  </div>
+
   <button class="fab" id="open-add-modal" title="Añadir canción">
     <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
   </button>
@@ -264,5 +276,23 @@ window.CURRENT_USER_ID = {{ user.id }};
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {}));
 }
+// iOS PWA install banner
+(function() {
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+  const dismissed = localStorage.getItem('pwa_banner_dismissed');
+  if (isIos && !isStandalone && !dismissed) {
+    const banner = document.getElementById('pwa-banner');
+    const closeBtn = document.getElementById('pwa-banner-close');
+    if (banner) {
+      // Show after a short delay so the page has loaded
+      setTimeout(() => banner.classList.remove('hidden'), 1500);
+      closeBtn && closeBtn.addEventListener('click', () => {
+        banner.classList.add('hidden');
+        localStorage.setItem('pwa_banner_dismissed', '1');
+      });
+    }
+  }
+})();
 </script>
 {% endblock %}
