@@ -67,6 +67,7 @@ def _serialize_user(u: User) -> dict:
     return {
         "id": u.id,
         "username": u.username,
+        "email": u.email or "",
         "is_staff": u.is_staff,
         "is_active": u.is_active,
         "date_joined": u.date_joined.strftime("%d/%m/%Y"),
@@ -131,6 +132,15 @@ def _do_set_password(db: Session, user_id: int, password: str) -> tuple[bool, st
     target.password_hash = hash_password(password)
     db.commit()
     return True, f"Contraseña de «{target.username}» actualizada."
+
+
+def _do_set_email(db: Session, user_id: int, email: str) -> tuple[bool, str]:
+    target = db.get(User, user_id)
+    if target is None:
+        return False, "Usuario no encontrado."
+    target.email = (email or "").strip() or None
+    db.commit()
+    return True, f"Email de «{target.username}» actualizado."
 
 
 def _do_delete_user(db: Session, actor: User, user_id: int) -> tuple[bool, str]:
@@ -259,6 +269,12 @@ def admin_create_user(
     db: Session = Depends(get_db),
 ):
     ok, message = _do_create_user(db, payload.get("username", ""), payload.get("password", ""), payload.get("role", "user"))
+    if ok and payload.get("email"):
+        # find the just-created user and set email
+        new_u = db.scalar(select(User).where(User.username == payload.get("username", "").strip()))
+        if new_u:
+            new_u.email = payload["email"].strip() or None
+            db.commit()
     return JSONResponse({"success": ok, "message": message}, status_code=200 if ok else 400)
 
 
@@ -282,6 +298,17 @@ def admin_set_password(
     db: Session = Depends(get_db),
 ):
     ok, message = _do_set_password(db, user_id, payload.get("password", ""))
+    return JSONResponse({"success": ok, "message": message}, status_code=200 if ok else 400)
+
+
+@router.post("/api/admin/users/{user_id}/email", name="admin_set_email", dependencies=[Depends(require_csrf_header)])
+def admin_set_email(
+    user_id: int,
+    payload: dict,
+    user: User = Depends(require_admin_api),
+    db: Session = Depends(get_db),
+):
+    ok, message = _do_set_email(db, user_id, payload.get("email", ""))
     return JSONResponse({"success": ok, "message": message}, status_code=200 if ok else 400)
 
 

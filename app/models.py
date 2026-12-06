@@ -24,6 +24,7 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     username: Mapped[str] = mapped_column(String(150), unique=True, index=True)
+    email: Mapped[Optional[str]] = mapped_column(String(254), nullable=True, default=None)
     password_hash: Mapped[str] = mapped_column(String(200))
     is_staff: Mapped[bool] = mapped_column(Boolean, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)

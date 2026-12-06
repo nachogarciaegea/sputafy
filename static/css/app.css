@@ -637,3 +637,5 @@ textarea { width: 100%; resize: vertical; margin-bottom: 14px; }
   align-items: center; justify-content: center;
 }
 .pwa-banner-close:hover { background: var(--bg-hover); }
+
+.u-email { font-size: 0.78rem; color: var(--text-dim); margin-top: 2px; }

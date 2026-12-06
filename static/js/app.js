@@ -627,8 +627,8 @@ const AdminPanel = {
     const rows = this.users.map((u) => `
       <tr>
         <td class="u-name">
-          ${escapeHtml(u.username)}
-          ${u.id === window.CURRENT_USER_ID ? '<span class="you-tag">(tú)</span>' : ''}
+          <div>${escapeHtml(u.username)}${u.id === window.CURRENT_USER_ID ? ' <span class="you-tag">(tú)</span>' : ''}</div>
+          <div class="u-email">${u.email ? escapeHtml(u.email) : '<span class="text-dim">sin email</span>'}</div>
         </td>
         <td><span class="badge ${u.is_staff ? 'badge-admin' : 'badge-user'}">${u.is_staff ? 'Admin' : 'Usuario'}</span></td>
         <td><span class="badge ${u.is_active ? 'badge-active' : 'badge-banned'}">${u.is_active ? 'Activo' : 'Baneado'}</span></td>
@@ -638,6 +638,10 @@ const AdminPanel = {
           <form class="form-inline" data-action="password" data-id="${u.id}">
             <input type="password" placeholder="Nueva contraseña" minlength="8" required>
             <button type="submit" class="btn btn-sm">Cambiar</button>
+          </form>
+          <form class="form-inline" data-action="email" data-id="${u.id}" style="margin-top:4px">
+            <input type="email" placeholder="Email" value="${escapeHtml(u.email || '')}">
+            <button type="submit" class="btn btn-sm">Email</button>
           </form>
         </td>
         <td class="table-actions">
@@ -656,6 +660,7 @@ const AdminPanel = {
             <h2>Crear usuario</h2>
             <form class="form-row" id="admin-create-form">
               <input type="text" name="username" placeholder="Nombre de usuario" required minlength="3">
+              <input type="email" name="email" placeholder="Email (opcional)">
               <input type="password" name="password" placeholder="Contraseña (mín. 8 caracteres)" required minlength="8">
               <select name="role" class="select">
                 <option value="user">Usuario</option>
@@ -670,8 +675,8 @@ const AdminPanel = {
               <table class="users-table">
                 <thead>
                   <tr>
-                    <th>Usuario</th><th>Rol</th><th>Estado</th><th>Canciones</th><th>Alta</th>
-                    <th>Nueva contraseña</th><th>Acciones</th>
+                    <th>Usuario / Email</th><th>Rol</th><th>Estado</th><th>Canciones</th><th>Alta</th>
+                    <th>Contraseña / Email</th><th>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>${rows}</tbody>
@@ -693,7 +698,7 @@ const AdminPanel = {
         e.preventDefault();
         const fd = new FormData(createForm);
         await this.action('/api/admin/users', {
-          username: fd.get('username'), password: fd.get('password'), role: fd.get('role'),
+          username: fd.get('username'), email: fd.get('email') || '', password: fd.get('password'), role: fd.get('role'),
         });
       });
     }
@@ -703,6 +708,14 @@ const AdminPanel = {
         e.preventDefault();
         const input = form.querySelector('input');
         await this.action(`/api/admin/users/${form.dataset.id}/password`, { password: input.value });
+      });
+    });
+
+    area.querySelectorAll('form[data-action="email"]').forEach((form) => {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const input = form.querySelector('input[type="email"]');
+        await this.action(`/api/admin/users/${form.dataset.id}/email`, { email: input.value });
       });
     });
 
