@@ -639,3 +639,29 @@ textarea { width: 100%; resize: vertical; margin-bottom: 14px; }
 .pwa-banner-close:hover { background: var(--bg-hover); }
 
 .u-email { font-size: 0.78rem; color: var(--text-dim); margin-top: 2px; }
+
+/* ── Download progress bar ────────────────────────────────────────────── */
+.dl-prog-wrap {
+  width: 100%; height: 4px; background: var(--border); border-radius: 2px;
+  overflow: hidden; margin-bottom: 4px; flex-shrink: 0;
+}
+.dl-prog-bar {
+  height: 100%; background: var(--accent); border-radius: 2px;
+  transition: width .4s ease;
+}
+.status-row.status-loading { flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 0; }
+.dl-status-info { display: flex; flex-direction: column; gap: 1px; width: 100%; }
+.dl-status-text { font-size: 0.75rem; color: var(--text-dim); }
+
+/* ── Community / shared songs ─────────────────────────────────────────── */
+.song-owner {
+  font-size: 0.72rem; color: var(--accent); font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  padding: 1px 6px; border-radius: 999px; white-space: nowrap;
+}
+.card-owner {
+  position: absolute; top: 6px; left: 6px;
+  font-size: 0.68rem; font-weight: 700; color: var(--accent);
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  backdrop-filter: blur(4px); padding: 2px 7px; border-radius: 999px;
+}

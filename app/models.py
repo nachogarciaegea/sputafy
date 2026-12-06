@@ -55,6 +55,7 @@ class Song(Base):
     plays: Mapped[int] = mapped_column(Integer, default=0)
     is_favorite: Mapped[bool] = mapped_column(Boolean, default=False)
     bpm: Mapped[Optional[float]] = mapped_column(Float, nullable=True, default=None)
+    is_shared: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
     user: Mapped[User] = relationship(back_populates="songs")

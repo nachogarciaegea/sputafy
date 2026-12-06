@@ -63,9 +63,10 @@ const Theme = {
   },
 };
 
-const NAV_LABELS = { all: 'Toda la música', favorites: 'Favoritas', top: 'Más escuchadas', artists: 'Artistas', albums: 'Álbumes', playlists: 'Listas', admin: 'Administración' };
+const NAV_LABELS = { all: 'Toda la música', favorites: 'Favoritas', top: 'Más escuchadas', artists: 'Artistas', albums: 'Álbumes', playlists: 'Listas', community: 'Comunidad', admin: 'Administración' };
 const GROUP_NAVS = ['artists', 'albums'];
 const PLAYLIST_NAV = 'playlists';
+const COMMUNITY_NAV = 'community';
 
 const Library = {
   songs: [],
@@ -263,6 +264,7 @@ const Library = {
           <div class="song-artist">${escapeHtml(song.artist)}</div>
         </div>
         <div class="song-meta">
+          ${song.owner ? `<span class="song-owner">${escapeHtml(song.owner)}</span>` : ''}
           ${song.is_favorite ? '<span class="fav-dot" title="Favorita">★</span>' : ''}
           ${song.bpm ? `<span class="song-bpm">${Math.round(song.bpm)} BPM</span>` : ''}
           ${song.duration ? `<span class="song-duration">${formatTime(song.duration)}</span>` : ''}
@@ -283,6 +285,7 @@ const Library = {
           <button class="card-menu-btn song-menu-btn" data-song-id="${song.id}" title="Opciones">${dotsIcon()}</button>
           ${song.is_favorite ? '<span class="fav-dot card-fav-dot" title="Favorita">★</span>' : ''}
           ${song.bpm ? `<span class="card-bpm">${Math.round(song.bpm)} BPM</span>` : ''}
+          ${song.owner ? `<span class="card-owner">${escapeHtml(song.owner)}</span>` : ''}
         </div>
         <div class="card-title">${escapeHtml(song.title)}</div>
         <div class="card-artist">${escapeHtml(song.artist)}</div>
@@ -340,7 +343,8 @@ const Library = {
         const chipNav = document.getElementById('chip-nav');
         const isGroupNav = GROUP_NAVS.includes(nav);
         const isPlaylistNav = nav === PLAYLIST_NAV;
-        const isLibraryNav = !isGroupNav && !isPlaylistNav && nav !== 'admin';
+        const isCommunityNav = nav === COMMUNITY_NAV;
+        const isLibraryNav = !isGroupNav && !isPlaylistNav && !isCommunityNav && nav !== 'admin';
 
         // Los filtros/búsqueda de la biblioteca (favoritos, orden, vista, chips rápidos)
         // solo tienen sentido navegando canciones, no en Artistas/Álbumes/Listas/Administración.
@@ -356,6 +360,9 @@ const Library = {
         } else if (isPlaylistNav) {
           if (sortSelect) sortSelect.classList.add('hidden');
           Playlists.load();
+        } else if (isCommunityNav) {
+          if (sortSelect) sortSelect.classList.add('hidden');
+          Community.load();
         } else if (isGroupNav) {
           if (sortSelect) sortSelect.classList.add('hidden');
           this.loadGroups();
@@ -414,8 +421,18 @@ const Library = {
       e.stopPropagation();
       activeSongId = parseInt(btn.dataset.songId, 10);
       const song = this.songs.find((s) => s.id === activeSongId);
+      const isCommunity = this.state.nav === COMMUNITY_NAV;
       const favBtn = document.getElementById('ctx-favorite');
       if (favBtn) favBtn.textContent = song && song.is_favorite ? 'Quitar de favoritas' : 'Añadir a favoritas';
+      const shareBtn = document.getElementById('ctx-share');
+      if (shareBtn) {
+        shareBtn.textContent = song && song.is_shared ? 'Dejar de compartir' : 'Compartir';
+        shareBtn.classList.toggle('hidden', isCommunity);
+      }
+      document.getElementById('ctx-download')?.classList.toggle('hidden', isCommunity);
+      document.getElementById('ctx-delete')?.classList.toggle('hidden', isCommunity);
+      document.getElementById('ctx-favorite')?.classList.toggle('hidden', isCommunity);
+      document.getElementById('ctx-add-playlist')?.classList.toggle('hidden', isCommunity);
 
       const rect = btn.getBoundingClientRect();
       menu.classList.remove('hidden');
@@ -453,6 +470,20 @@ const Library = {
     if (addPlBtn) addPlBtn.addEventListener('click', () => {
       menu.classList.add('hidden');
       if (activeSongId) AddToPlaylist.open(activeSongId);
+    });
+    const shareBtn = document.getElementById('ctx-share');
+    if (shareBtn) shareBtn.addEventListener('click', async () => {
+      menu.classList.add('hidden');
+      if (!activeSongId) return;
+      const res = await fetch(`/api/songs/${activeSongId}/share`, {
+        method: 'POST', headers: { 'X-CSRFToken': window.CSRF_TOKEN, 'X-Requested-With': 'fetch' },
+      });
+      const data = await res.json();
+      if (data.success) {
+        const song = this.songs.find((s) => s.id === activeSongId);
+        if (song) song.is_shared = data.is_shared;
+        Toast.show(data.is_shared ? 'Canción compartida con la comunidad' : 'Canción dejada de compartir', 'success');
+      }
     });
   },
 
@@ -545,11 +576,34 @@ const AddModal = {
     btn.disabled = true;
     let added = 0;
 
+    const DL_STATUS_LABELS = {
+      starting: 'Preparando…', probing: 'Leyendo info…',
+      downloading: 'Descargando…', processing: 'Procesando audio…',
+      analyzing: 'Analizando BPM…', done: 'Completado', error: 'Error',
+    };
+    let pollTimer = null;
+
+    const startPoll = (row) => {
+      pollTimer = setInterval(async () => {
+        try {
+          const r = await fetch('/api/songs/download/progress', { headers: { 'X-Requested-With': 'fetch' } });
+          if (!r.ok) return;
+          const p = await r.json();
+          const bar = row.querySelector('.dl-prog-bar');
+          const txt = row.querySelector('.dl-status-text');
+          if (bar) bar.style.width = (p.progress || 0) + '%';
+          if (txt) txt.textContent = DL_STATUS_LABELS[p.status] || 'Descargando…';
+        } catch (_) {}
+      }, 700);
+    };
+    const stopPoll = () => { clearInterval(pollTimer); pollTimer = null; };
+
     for (const url of urls) {
       const row = document.createElement('li');
       row.className = 'status-row status-loading';
-      row.innerHTML = `<span class="spinner spinner-sm"></span><span class="status-url">${escapeHtml(shortenUrl(url))}</span>`;
+      row.innerHTML = `<div class="dl-prog-wrap"><div class="dl-prog-bar" style="width:0%"></div></div><div class="dl-status-info"><span class="dl-status-text">Preparando…</span><span class="status-url">${escapeHtml(shortenUrl(url))}</span></div>`;
       statusList.appendChild(row);
+      startPoll(row);
 
       try {
         const res = await fetch('/api/songs/download', {
@@ -557,6 +611,7 @@ const AddModal = {
           headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.CSRF_TOKEN },
           body: JSON.stringify({ url }),
         });
+        stopPoll();
         const data = await res.json();
         if (data.success) {
           added++;
@@ -567,6 +622,7 @@ const AddModal = {
           row.innerHTML = `<span class="status-icon">✕</span><span class="status-url">${escapeHtml(data.error || 'Error desconocido')}</span>`;
         }
       } catch (e) {
+        stopPoll();
         row.className = 'status-row status-error';
         row.innerHTML = `<span class="status-icon">✕</span><span class="status-url">Error de conexión</span>`;
       }
@@ -577,7 +633,7 @@ const AddModal = {
       Toast.show(`${added} ${added === 1 ? 'canción añadida' : 'canciones añadidas'}`, 'success');
       // Solo refrescar la vista si estamos viendo la biblioteca de canciones:
       // en Artistas/Álbumes/Administración no hay que pisar lo que se está viendo.
-      if (!GROUP_NAVS.includes(Library.state.nav) && Library.state.nav !== 'admin' && Library.state.nav !== PLAYLIST_NAV) {
+      if (!GROUP_NAVS.includes(Library.state.nav) && Library.state.nav !== 'admin' && Library.state.nav !== PLAYLIST_NAV && Library.state.nav !== COMMUNITY_NAV) {
         Library.refresh();
       }
     }
@@ -1020,6 +1076,31 @@ const Playlists = {
 };
 
 /* ── Add-to-playlist modal ────────────────────────────────────────────── */
+/* ── Comunidad (canciones compartidas por otros usuarios) ─────────────── */
+const Community = {
+  async load() {
+    const area = document.getElementById('content-area');
+    const titleEl = document.getElementById('content-title');
+    if (titleEl) titleEl.textContent = NAV_LABELS.community;
+    area.innerHTML = '<div class="page-library fade-in"><p class="text-dim text-center" style="padding:2rem">Cargando…</p></div>';
+    try {
+      const res = await fetch('/api/community/songs', { headers: { 'X-Requested-With': 'fetch' } });
+      if (!res.ok) { area.innerHTML = '<div class="page-library fade-in"><p class="text-dim text-center" style="padding:2rem">Error al cargar.</p></div>'; return; }
+      const data = await res.json();
+      const songs = data.songs || [];
+      Library.songs = songs;
+      window._librarySongs = songs;
+      if (!songs.length) {
+        area.innerHTML = '<div class="page-library fade-in"><p class="text-dim text-center" style="padding:2rem">Ningún usuario ha compartido canciones todavía.<br><small>Desde el menú de opciones (⋮) puedes compartir tus canciones.</small></p></div>';
+        return;
+      }
+      Library.render();
+    } catch (e) {
+      area.innerHTML = '<div class="page-library fade-in"><p class="text-dim text-center" style="padding:2rem">Error de conexión.</p></div>';
+    }
+  },
+};
+
 const AddToPlaylist = {
   songId: null,
 

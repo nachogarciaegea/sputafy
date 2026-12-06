@@ -45,6 +45,7 @@ def _migrate():
     with engine.connect() as conn:
         for stmt in [
             "ALTER TABLE songs ADD COLUMN bpm REAL",
+            "ALTER TABLE songs ADD COLUMN is_shared BOOLEAN NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN email VARCHAR(254)",
         ]:
             try:

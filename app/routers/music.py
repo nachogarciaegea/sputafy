@@ -44,8 +44,8 @@ def _is_youtube_url(url: str) -> bool:
     return any(host == d or host.endswith(f".{d}") for d in YOUTUBE_DOMAINS)
 
 
-def _serialize(song: Song) -> dict:
-    return {
+def _serialize(song: Song, owner: str | None = None) -> dict:
+    d = {
         "id": song.id,
         "title": song.title,
         "artist": song.artist,
@@ -55,7 +55,24 @@ def _serialize(song: Song) -> dict:
         "plays": song.plays,
         "is_favorite": song.is_favorite,
         "bpm": song.bpm,
+        "is_shared": song.is_shared,
     }
+    if owner is not None:
+        d["owner"] = owner
+    return d
+
+
+def _jobs_dir() -> Path:
+    d = config.MUSIC_UPLOADS_ROOT.parent / "jobs"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _write_progress(user_id: int, data: dict) -> None:
+    try:
+        (_jobs_dir() / f"{user_id}.json").write_text(json.dumps(data))
+    except Exception:
+        pass
 
 
 def _safe_filename(text: str) -> str:
@@ -211,6 +228,17 @@ def albums_list(user: User = Depends(require_user_api), db: Session = Depends(ge
     return JSONResponse({"albums": albums})
 
 
+@router.get("/api/songs/download/progress", name="download_progress")
+def download_progress(user: User = Depends(require_user_api)):
+    path = _jobs_dir() / f"{user.id}.json"
+    if not path.exists():
+        return JSONResponse({"status": "idle", "progress": 0})
+    try:
+        return JSONResponse(json.loads(path.read_text()))
+    except Exception:
+        return JSONResponse({"status": "idle", "progress": 0})
+
+
 @router.get("/api/stream/{song_id}", name="stream")
 def stream(
     song_id: int,
@@ -218,7 +246,7 @@ def stream(
     user: User = Depends(require_user_api),
     db: Session = Depends(get_db),
 ):
-    song = db.scalar(select(Song).where(Song.id == song_id, Song.user_id == user.id))
+    song = db.scalar(select(Song).where(Song.id == song_id, or_(Song.user_id == user.id, Song.is_shared.is_(True))))
     if song is None:
         return JSONResponse({"error": "No encontrada"}, status_code=404)
 
@@ -316,18 +344,34 @@ def download(
     out_dir = config.MUSIC_UPLOADS_ROOT / "songs"
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = f"{user.id}_{yid}"
+
+    _write_progress(user.id, {"status": "starting", "progress": 0})
+
+    def _progress_hook(d: dict) -> None:
+        if d["status"] == "downloading":
+            total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
+            downloaded = d.get("downloaded_bytes") or 0
+            pct = int(downloaded / total * 85) if total else 0
+            _write_progress(user.id, {"status": "downloading", "progress": pct})
+        elif d["status"] == "finished":
+            _write_progress(user.id, {"status": "processing", "progress": 90})
+
     opts = {
         "format": "bestaudio/best",
         "outtmpl": str(out_dir / f"{stem}.%(ext)s"),
         "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"}],
         "quiet": True,
         "no_warnings": True,
+        "progress_hooks": [_progress_hook],
     }
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(url, download=True)
     except Exception as exc:
+        _write_progress(user.id, {"status": "error", "progress": 0})
         return JSONResponse({"error": f"Error al descargar: {exc}"}, status_code=500)
+
+    _write_progress(user.id, {"status": "analyzing", "progress": 95})
 
     mp3_path = str(out_dir / f"{stem}.mp3")
     bpm = _detect_bpm(mp3_path)
@@ -347,6 +391,7 @@ def download(
     db.add(song)
     db.commit()
     db.refresh(song)
+    _write_progress(user.id, {"status": "done", "progress": 100})
     return JSONResponse({"success": True, "song": _serialize(song)})
 
 
@@ -388,11 +433,36 @@ def register_play(
     user: User = Depends(require_user_api),
     db: Session = Depends(get_db),
 ):
-    song = db.scalar(select(Song).where(Song.id == song_id, Song.user_id == user.id))
+    song = db.scalar(select(Song).where(Song.id == song_id, or_(Song.user_id == user.id, Song.is_shared.is_(True))))
     if song is not None:
         song.plays += 1
         db.commit()
     return JSONResponse({"success": True})
+
+
+@router.post("/api/songs/{song_id}/share", name="toggle_share", dependencies=[Depends(require_csrf_header)])
+def toggle_share(
+    song_id: int,
+    user: User = Depends(require_user_api),
+    db: Session = Depends(get_db),
+):
+    song = db.scalar(select(Song).where(Song.id == song_id, Song.user_id == user.id))
+    if song is None:
+        return JSONResponse({"error": "No encontrada"}, status_code=404)
+    song.is_shared = not song.is_shared
+    db.commit()
+    return JSONResponse({"success": True, "is_shared": song.is_shared})
+
+
+@router.get("/api/community/songs", name="community_songs")
+def community_songs(user: User = Depends(require_user_api), db: Session = Depends(get_db)):
+    rows = db.execute(
+        select(Song, User.username)
+        .join(User, User.id == Song.user_id)
+        .where(Song.is_shared.is_(True), Song.user_id != user.id)
+        .order_by(Song.created_at.desc())
+    ).all()
+    return JSONResponse({"songs": [_serialize(s, owner=username) for s, username in rows]})
 
 
 # ── Playlists API ──────────────────────────────────────────────────────────
