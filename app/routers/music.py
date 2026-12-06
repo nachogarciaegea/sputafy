@@ -459,7 +459,7 @@ def community_songs(user: User = Depends(require_user_api), db: Session = Depend
     rows = db.execute(
         select(Song, User.username)
         .join(User, User.id == Song.user_id)
-        .where(Song.is_shared.is_(True), Song.user_id != user.id)
+        .where(Song.is_shared.is_(True))
         .order_by(Song.created_at.desc())
     ).all()
     return JSONResponse({"songs": [_serialize(s, owner=username) for s, username in rows]})
